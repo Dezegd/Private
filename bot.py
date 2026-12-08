@@ -18,7 +18,7 @@ TEXT = os.environ.get("MESSAGE_TEXT", "БУРМАЛДА 10М")
 INTERVAL = int(os.environ.get("INTERVAL_MIN", "102")) * 60  # минут между сообщениями
 # Время сообщения бурмалды по Москве (отсюда считаются все следующие, шаг INTERVAL).
 # Ключ FIRST_TIME в Render больше не используется.
-FIRST = datetime(2026, 12, 7, 14, 50, tzinfo=MSK).timestamp()
+FIRST = datetime(2026, 12, 8, 16, 39, tzinfo=MSK).timestamp()
 
 # ---- Сообщения каждый день в одно и то же время (по Москве) ----
 # (часы, минуты, текст)
