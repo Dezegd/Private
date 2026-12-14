@@ -16,9 +16,10 @@ TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = int(os.environ["CHAT_ID"])
 TEXT = os.environ.get("MESSAGE_TEXT", "БУРМАЛДА 10М")
 INTERVAL = int(os.environ.get("INTERVAL_MIN", "102")) * 60  # минут между сообщениями
-# Время сообщения бурмалды по Москве (отсюда считаются все следующие, шаг INTERVAL).
-# Ключ FIRST_TIME в Render больше не используется.
-FIRST = datetime(2026, 12, 13, 17, 37, tzinfo=MSK).timestamp()
+
+# Точка отсчета: сообщение бурмалды в 01:50 по Москве.
+# Дальше бот сам шлет каждые 102 минуты: 01:50, 03:32, 05:14 и так далее.
+FIRST = datetime(2026, 12, 15, 1, 50, tzinfo=MSK).timestamp()
 
 # ---- Сообщения каждый день в одно и то же время (по Москве) ----
 # (часы, минуты, текст)
@@ -28,8 +29,8 @@ DAILY = [
     (19, 20, "ГОРОД VS ДЕРЕВНЯ 10М"),
 ]
 
-# Расписание бурмалды считается от якоря FIRST, поэтому файл состояния не нужен:
-# после перезапуска бот сам вычислит ближайшее время.
+# Расписание считается от якоря FIRST, поэтому файл состояния не нужен.
+# Сдвиг командами /plus, /minus, /shift живет, пока бот не перезапустится.
 state = {"first": FIRST}
 
 
@@ -69,11 +70,53 @@ async def daily(ctx: ContextTypes.DEFAULT_TYPE):
     await ctx.bot.send_message(CHAT_ID, ctx.job.data)
 
 
-async def cmd_shift(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    # /shift 5 или /shift -5 (в минутах). Действует, пока бот не перезапустится.
-    state["first"] += int(ctx.args[0]) * 60
+async def shift_by(u: Update, ctx: ContextTypes.DEFAULT_TYPE, minutes: int):
+    state["first"] += minutes * 60
     schedule(ctx.application)
-    await u.message.reply_text(f"Следующее через {fmt(next_ts() - time.time())}")
+    if minutes >= 0:
+        what = f"на {minutes}м позже"
+    else:
+        what = f"на {-minutes}м раньше"
+    await u.message.reply_text(
+        f"Сдвинул {what}. Следующее через {fmt(next_ts() - time.time())}"
+    )
+
+
+def parse_minutes(ctx: ContextTypes.DEFAULT_TYPE, default=None):
+    if not ctx.args:
+        return default
+    try:
+        return abs(int(ctx.args[0]))
+    except ValueError:
+        return None
+
+
+async def cmd_plus(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # /plus или /plus 3 (по умолчанию 5 минут позже)
+    m = parse_minutes(ctx, default=5)
+    if m is None:
+        await u.message.reply_text("Пример: /plus или /plus 3")
+        return
+    await shift_by(u, ctx, m)
+
+
+async def cmd_minus(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # /minus или /minus 3 (по умолчанию 5 минут раньше)
+    m = parse_minutes(ctx, default=5)
+    if m is None:
+        await u.message.reply_text("Пример: /minus или /minus 3")
+        return
+    await shift_by(u, ctx, -m)
+
+
+async def cmd_shift(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # /shift 5 (позже) или /shift -5 (раньше)
+    try:
+        minutes = int(ctx.args[0])
+    except (IndexError, ValueError):
+        await u.message.reply_text("Пример: /shift 5 или /shift -5")
+        return
+    await shift_by(u, ctx, minutes)
 
 
 async def cmd_status(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -84,6 +127,7 @@ async def cmd_status(u: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ]
     for h, m, text in DAILY:
         lines.append(f"{h:02d}:{m:02d} {text}, через {fmt(until_daily(h, m))}")
+    lines += ["", "Сдвиг: /plus, /minus (по 5м) или /plus 3, /shift -2"]
     await u.message.reply_text("\n".join(lines))
 
 
@@ -118,6 +162,8 @@ def run_server():
 threading.Thread(target=run_server, daemon=True).start()
 
 app = Application.builder().token(TOKEN).post_init(post_init).build()
+app.add_handler(CommandHandler("plus", cmd_plus))
+app.add_handler(CommandHandler("minus", cmd_minus))
 app.add_handler(CommandHandler("shift", cmd_shift))
 app.add_handler(CommandHandler("status", cmd_status))
 app.run_polling()
