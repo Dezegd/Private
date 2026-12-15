@@ -15,11 +15,11 @@ MSK = ZoneInfo("Europe/Moscow")
 TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = int(os.environ["CHAT_ID"])
 TEXT = os.environ.get("MESSAGE_TEXT", "БУРМАЛДА 10М")
-INTERVAL = int(os.environ.get("INTERVAL_MIN", "102")) * 60  # минут между сообщениями
+INTERVAL = int(os.environ.get("INTERVAL_MIN", "110")) * 60  # минут между сообщениями
 
-# Точка отсчета: сообщение бурмалды в 01:50 по Москве.
-# Дальше бот сам шлет каждые 102 минуты: 01:50, 03:32, 05:14 и так далее.
-FIRST = datetime(2026, 12, 15, 1, 50, tzinfo=MSK).timestamp()
+# Точка отсчета: первое сообщение в 22:29 по Москве.
+# Дальше бот сам шлет каждые 110 минут (1ч50м): 22:29, 00:19, 02:09, 03:59 и так далее.
+FIRST = datetime(2026, 12, 15, 22, 29, tzinfo=MSK).timestamp()
 
 # ---- Сообщения каждый день в одно и то же время (по Москве) ----
 # (часы, минуты, текст)
